@@ -1,6 +1,6 @@
 {
   "name": "safe-to-open",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "git clone, but nothing in the repo runs by itself. Keeps editor tasks, AI agent hooks and MCP configs off your disk until you allow them.",
   "type": "module",
   "bin": {

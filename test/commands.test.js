@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { commit, git, run, workspace } from './helpers.js';
@@ -41,6 +41,37 @@ test('allow opens only what was named and notices later changes', (t) => {
   assert.equal(run(root, 'status', 'out').code, 0);
   assert.equal(run(root, 'allow', 'out', 'a.txt').code, 1);
   assert.equal(run(root, 'allow', 'out', '../src/a.txt').code, 1);
+});
+
+test('hold takes an allowed file off the disk again', (t) => {
+  const { root, src, dir, has } = setup(t, { 'a.txt': 'a', 'CLAUDE.md': 'one', '.claude/settings.json': HOOK });
+  run(root, './src', 'out');
+  run(root, 'allow', 'out', 'CLAUDE.md', '.claude');
+  assert.ok(has('CLAUDE.md') && has('.claude/settings.json'));
+
+  writeFileSync(join(dir, 'CLAUDE.md'), 'my own work');
+  assert.match(run(root, 'hold', 'out', 'CLAUDE.md').err, /you changed these files/);
+  assert.equal(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), 'my own work');
+  git(dir, ['checkout', '--', 'CLAUDE.md']);
+
+  assert.equal(run(root, 'hold', 'out', 'CLAUDE.md').code, 0);
+  assert.ok(!has('CLAUDE.md') && has('.claude/settings.json'));
+  commit(src, { 'CLAUDE.md': 'two' });
+  git(dir, ['pull', '-q']);
+  assert.ok(!has('CLAUDE.md'));
+  assert.equal(run(root, 'hold', 'out', 'CLAUDE.md').code, 1);
+  assert.equal(git(dir, ['status', '--porcelain']), '');
+});
+
+test('status applies newer rules to an older clone', (t) => {
+  const { root, dir, has } = setup(t, { 'a.txt': 'a', '.vimrc': 'x' });
+  run(root, './src', 'out');
+  // What a version that did not know .vimrc would have left behind
+  git(dir, ['sparse-checkout', 'set', '--no-cone', '/*']);
+  git(dir, ['config', 'safetoopen.rules', 'old']);
+  assert.ok(has('.vimrc'));
+  assert.equal(run(root, 'status', 'out').code, 0);
+  assert.ok(!has('.vimrc'));
 });
 
 test('show prints control and invisible characters as codes', (t) => {

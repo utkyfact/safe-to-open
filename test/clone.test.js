@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { EXTENSIONS, GITHUB_ENTRIES, NAMES } from '../src/rules.js';
@@ -61,6 +61,33 @@ test('different letter case does not get through', (t) => {
   assert.equal(r.code, 0, r.out + r.err);
   assert.ok(has('a.txt'));
   for (const p of ['.VSCode', 'claude.MD', '.GitHub/Hooks']) assert.ok(!has(p), p);
+});
+
+test('lookalike letters do not get through', (t) => {
+  const { root, dir, has } = setup(t, {
+    'a.txt': 'a',
+    '.v\u017fcode/tasks.json': TASK,
+    'sub/.\u212airo/x.json': '{}',
+    '.github/in\ufb05ructions/x.md': 'x',
+    'x.code-work\u017fpace': '{}',
+  });
+  // Shows in the log whether this system's disk really mixes these names up
+  mkdirSync(join(root, '.v\u017fcode'));
+  t.diagnostic(`long s opens as s on ${process.platform}: ${existsSync(join(root, '.vscode'))}`);
+  const r = run(root, './src', 'out');
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /4 files were not written/);
+  for (const p of ['.vscode', 'sub', '.github', 'x.code-workspace']) assert.ok(!has(p), p);
+  assert.equal(git(dir, ['status', '--porcelain']), '');
+});
+
+test('warns when the disk opens another file under a held name', (t) => {
+  const { root, dir } = setup(t, { 'a.txt': 'a', 'CLAUD\u00c9.md': 'x' });
+  assert.equal(run(root, './src', 'out').code, 0);
+  linkSync(join(dir, 'CLAUD\u00c9.md'), join(dir, 'CLAUDE.md'));
+  const r = run(root, 'status', 'out');
+  assert.equal(r.code, 3, r.out + r.err);
+  assert.match(r.out, /Do not open this folder:\n +CLAUDÉ\.md/);
 });
 
 test('a symlink cannot stand in for a held folder', (t) => {

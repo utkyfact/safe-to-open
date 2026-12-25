@@ -5,6 +5,7 @@ const en = {
   safe-to-open status <folder>          list what is held and what you allowed
   safe-to-open show <folder> <file>     print a held file, invisible characters included
   safe-to-open allow <folder> <file...> write held files to disk
+  safe-to-open hold <folder> <file...>  undo allow, take them off the disk again
 
   <repo> is owner/name, a GitHub link, or anything git clone accepts.
 
@@ -35,6 +36,7 @@ const en = {
   open: 'Allow a file:',
   limit: 'The rest of the code was not checked. This does not mean the repo is safe.',
   opened: (n) => `Written to disk (${n}):`,
+  closed: (n) => `Off the disk again (${n}):`,
   leaked: 'These files should have been held but are on disk. Do not open this folder:',
   usage: 'Wrong usage. See: safe-to-open --help',
   when: {
@@ -55,6 +57,7 @@ const tr = {
   safe-to-open status <klasör>             kapalı tutulanları ve izin verdiklerinizi listele
   safe-to-open show <klasör> <dosya>       kapalı dosyayı görünmez karakterleriyle göster
   safe-to-open allow <klasör> <dosya...>   kapalı dosyaları diske yaz
+  safe-to-open hold <klasör> <dosya...>    izni geri al, dosyaları diskten kaldır
 
   <repo>: sahip/ad, GitHub bağlantısı ya da git clone'un kabul ettiği herhangi bir adres.
 
@@ -85,6 +88,7 @@ const tr = {
   open: 'Bir dosyayı açmak için:',
   limit: 'Kodun geri kalanı incelenmedi. Bu, reponun güvenli olduğu anlamına gelmez.',
   opened: (n) => `Diske yazıldı (${n}):`,
+  closed: (n) => `Yeniden kapatıldı (${n}):`,
   leaked: 'Bu dosyalar kapalı tutulmalıydı ama diskte. Bu klasörü açmayın:',
   usage: 'Hatalı kullanım. Bkz: safe-to-open --help',
   when: {

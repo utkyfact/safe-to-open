@@ -22,11 +22,14 @@ npx safe-to-open owner/repo my-folder -b dev --depth 1
 npx safe-to-open status my-folder               # what is held, what you allowed
 npx safe-to-open show my-folder CLAUDE.md       # print a held file, invisible characters shown as codes
 npx safe-to-open allow my-folder CLAUDE.md      # write it to disk
+npx safe-to-open hold my-folder CLAUDE.md       # take it off the disk again
 ```
 
-**Run it from outside the cloned folder**, as above. Inside an untrusted folder, `npx` can pick up a fake `safe-to-open` that the repo ships.
+**Run it from outside the cloned folder**, as above. Inside an untrusted folder, `npx` can pick up a fake `safe-to-open` that the repo ships. If you use it often, install it once with `npm install -g safe-to-open` and leave out `npx`.
 
-If a file you allowed changes in a later pull, the new version is written to disk. `status` marks it as changed.
+If a file you allowed changes in a later pull, the new version is written to disk. `status` marks it as changed, and `hold` takes it off again.
+
+Messages are in English or Turkish, following your system language. Use `--lang en` or `--lang tr` to choose.
 
 ## What is held
 
@@ -34,10 +37,10 @@ If a file you allowed changes in a later pull, the new version is written to dis
 |---|---|
 | AI agent settings, hooks, MCP servers | `.claude` `.cursor` `.gemini` `.codex` `.mcp.json` `.windsurf` `.kiro` and others |
 | AI agent instructions | `CLAUDE.md` `AGENTS.md` `GEMINI.md` `.cursorrules` `.github/copilot-instructions.md` and others |
-| Editors | `.vscode` `.idea` `.zed` `*.code-workspace` `.nvim.lua` and others |
-| Dev containers, direnv | `.devcontainer` `.envrc` |
+| Editors | `.vscode` `.idea` `.zed` `*.code-workspace` `.vimrc` and others |
+| Dev containers, direnv, mise | `.devcontainer` `.envrc` `mise.toml` and others |
 
-At any depth, in any letter case, and also when the name is a symlink. The full list is in [src/rules.js](src/rules.js). Missing a tool? [Adding it](CONTRIBUTING.md) is one line.
+At any depth, in any letter case, with lookalike letters that macOS treats as the same name, and also when the name is a symlink. The full list is in [src/rules.js](src/rules.js). Missing a tool? [Adding it](CONTRIBUTING.md) is one line.
 
 ## What it does not protect you from
 

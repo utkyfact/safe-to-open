@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { git, hasCommit, readBlobs, requireGitVersion, skipped, tree, UserError } from './git.js';
 import { explain, installScripts } from './explain.js';
-import { isHeld, patterns } from './rules.js';
+import { isHeld, namesIn, patterns } from './rules.js';
 
 const MAX_READ = 1024 * 1024;
 
@@ -43,6 +44,15 @@ export function clone(url, dir, { branch, depth } = {}) {
 
 function applyPatterns(dir, allowed) {
   git(dir, ['sparse-checkout', 'set', '--no-cone', '--stdin'], { input: patterns(allowed).join('\n') + '\n' });
+  git(dir, ['config', '--local', 'safetoopen.rules', rulesId()]);
+}
+
+const rulesId = () => createHash('sha256').update(patterns().join('\n')).digest('hex').slice(0, 16);
+
+/** Brings a folder cloned by another version of this tool up to date with the current rules. */
+export function refresh(dir) {
+  const applied = git(dir, ['config', '--local', '--get', 'safetoopen.rules'], { okCodes: [0, 1] }).trim();
+  if (applied !== rulesId()) applyPatterns(dir, readAllowed(dir).map((a) => a.path));
 }
 
 export function requireGuarded(dir) {
@@ -59,6 +69,32 @@ function readAllowed(dir) {
     .map((v) => ({ oid: v.slice(0, v.indexOf(' ')), path: v.slice(v.indexOf(' ') + 1) }));
 }
 
+const onDisk = (dir, path) => lstatSync(join(dir, path), { throwIfNoEntry: false, bigint: true });
+
+// The last line of defence: whatever a file is called in git, does the disk open it under a held name?
+function disguised(dir, files) {
+  const found = new Set();
+  const seen = new Set();
+  for (const { path } of files) {
+    const parts = path.split('/');
+    parts.forEach((name, i) => {
+      const folder = parts.slice(0, i).join('/');
+      const here = folder ? `${folder}/${name}` : name;
+      if (seen.has(here)) return;
+      seen.add(here);
+      // Plain names can only match themselves, and isHeld() has judged those.
+      if (/^[\w.@+()[\] -]*[\w)\]-]$/.test(name)) return;
+      const actual = onDisk(dir, here);
+      if (!actual) return;
+      for (const held of namesIn(folder)) {
+        const other = onDisk(dir, folder ? `${folder}/${held}` : held);
+        if (other && other.ino === actual.ino && other.dev === actual.dev) found.add(here);
+      }
+    });
+  }
+  return [...found];
+}
+
 /** Everything the report needs, read from git rather than from the working folder. */
 export function inspect(dir) {
   const files = hasCommit(dir) ? tree(dir) : [];
@@ -69,7 +105,8 @@ export function inspect(dir) {
   const ours = files.filter((f) => isHeld(f.path, f.mode));
   const held = ours.filter((f) => !allowedPaths.has(f.path));
   // Both git and the disk have to agree that a held file is not there.
-  const leaked = held.filter((f) => !off.has(f.path) || lstatSync(join(dir, f.path), { throwIfNoEntry: false }));
+  const leaked = held.filter((f) => !off.has(f.path) || onDisk(dir, f.path)).map((f) => f.path);
+  leaked.push(...disguised(dir, files.filter((f) => !isHeld(f.path, f.mode))));
 
   const manifests = files.filter((f) => /(^|\/)package\.json$/.test(f.path) && !/(^|\/)node_modules\//.test(f.path));
   const readable = [...held, ...manifests].filter((f) => f.size <= MAX_READ && f.mode !== '160000');
@@ -80,7 +117,7 @@ export function inspect(dir) {
     name: basename(dir),
     total: files.length,
     held: held.map((f) => ({ ...f, ...explain(f.path, blobs.get(f.oid)) })),
-    leaked: leaked.map((f) => f.path),
+    leaked,
     allowed: allowed
       .filter((a) => byPath.has(a.path))
       .map((a) => ({ ...a, changed: byPath.get(a.path).oid !== a.oid })),
@@ -110,10 +147,33 @@ export function allow(dir, wanted) {
       opened.push(f.path);
     }
   }
+  saveAllowed(dir, chosen);
+  return opened;
+}
+
+function saveAllowed(dir, chosen) {
   applyPatterns(dir, [...chosen.keys()]);
   git(dir, ['config', '--local', '--unset-all', 'safetoopen.allow'], { okCodes: [0, 5] });
   for (const [path, oid] of chosen) git(dir, ['config', '--local', '--add', 'safetoopen.allow', `${oid} ${path}`]);
-  return opened;
+}
+
+/** Undoes allow: takes the files off the disk again. */
+export function hold(dir, wanted) {
+  requireGuarded(dir);
+  const chosen = new Map(readAllowed(dir).map((a) => [a.path, a.oid]));
+  const closed = [];
+  for (const w of wanted) {
+    const path = normalize(w);
+    const files = [...chosen.keys()].filter((p) => p === path || p.startsWith(path + '/'));
+    if (!files.length) throw new UserError(`not a file you allowed: ${w}`);
+    for (const f of files) chosen.delete(f);
+    closed.push(...files);
+  }
+  // Git keeps files with unsaved work on the disk, so holding them would not hold.
+  const edited = git(dir, ['--literal-pathspecs', 'status', '--porcelain', '--', ...closed]).trim();
+  if (edited) throw new UserError(`you changed these files. Commit or undo that first:\n${edited}`);
+  saveAllowed(dir, chosen);
+  return closed;
 }
 
 export function read(dir, wanted) {

@@ -42,6 +42,7 @@ To show the command it would run, add a reader to `READERS` in [src/explain.js](
 - **No dependencies.** People should be able to read all of the code before trusting it.
 - **Never run anything from the cloned repo**, and don't look for programs in it.
 - **Treat all text from the repo as hostile.** Pass it through `visible()` or `visibleBlock()` before printing it.
+- **Compare names with `isHeld()`**, not by hand. File systems treat more spellings as equal than you'd expect.
 - **Never call a repo safe.** The tool only knows what it held.
 - Test files must be harmless. Use `echo`, never real malware.
 

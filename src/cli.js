@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { UserError } from './git.js';
 import { messages } from './messages.js';
-import { allow, clone, inspect, parseTarget, read, requireGuarded } from './repo.js';
+import { allow, clone, hold, inspect, parseTarget, read, refresh, requireGuarded } from './repo.js';
 import { report } from './report.js';
 import { visible, visibleBlock } from './text.js';
 
@@ -37,13 +37,14 @@ export function main(argv) {
       console.log(visibleBlock(read(rest[0], rest[1])));
       return 0;
     }
-    if (command === 'allow' && rest.length >= 2) {
-      const opened = allow(rest[0], rest.slice(1));
-      console.log(t.opened(opened.length));
-      for (const p of opened) console.log(`  ${visible(p)}`);
+    if ((command === 'allow' || command === 'hold') && rest.length >= 2) {
+      const allowing = command === 'allow';
+      const files = (allowing ? allow : hold)(rest[0], rest.slice(1));
+      console.log((allowing ? t.opened : t.closed)(files.length));
+      for (const p of files) console.log(`  ${visible(p)}`);
       return 0;
     }
-    if (['status', 'show', 'allow'].includes(command) || rest.length > 1) {
+    if (['status', 'show', 'allow', 'hold'].includes(command) || rest.length > 1) {
       console.error(t.usage);
       return 2;
     }
@@ -67,6 +68,7 @@ export function main(argv) {
 
 function status(dir, t) {
   requireGuarded(dir);
+  refresh(dir);
   const info = inspect(dir);
   console.log(report(info, dir, t, { title: t.status(visible(dir)) }));
   return info.leaked.length ? 3 : 0;
