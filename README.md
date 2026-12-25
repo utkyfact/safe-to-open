@@ -4,23 +4,7 @@
 
 Opening a folder can run code: editor tasks, AI agent hooks, MCP servers. `safe-to-open` clones a repo without writing those files to your disk. You look at them first and allow the ones you want.
 
-```
-$ npx safe-to-open someone/take-home
-
-✓ Cloned into take-home
-  3 files were not written to disk.
-
-  Could have run by itself:
-    .claude/settings.json   when an AI agent starts   node .github/setup.js
-    .vscode/tasks.json      when the folder opens     node .github/setup.js
-
-  ! CLAUDE.md   2 invisible characters
-
-  Look inside:    npx safe-to-open show take-home .claude/settings.json
-  Allow a file:   npx safe-to-open allow take-home .claude/settings.json
-
-  The rest of the code was not checked. This does not mean the repo is safe.
-```
+![Terminal: npx safe-to-open someone/take-home clones the repo and reports that 3 files were not written to disk. .claude/settings.json and .vscode/tasks.json could have run node .github/setup.js by itself, and CLAUDE.md has 2 invisible characters.](docs/demo.gif)
 
 - **It doesn't guess.** Scanners try to tell good config from bad. This holds all of it, so there is nothing to outsmart with obfuscated code.
 - **It still works after `git pull`.** If a repo you already cloned gets compromised later, newly added auto-run files stay off your disk too.
@@ -53,7 +37,7 @@ If a file you allowed changes in a later pull, the new version is written to dis
 | Editors | `.vscode` `.idea` `.zed` `*.code-workspace` `.nvim.lua` and others |
 | Dev containers, direnv | `.devcontainer` `.envrc` |
 
-At any depth, in any letter case, and also when the name is a symlink. The full list is in [src/rules.js](src/rules.js). Missing a tool? Adding it is one line.
+At any depth, in any letter case, and also when the name is a symlink. The full list is in [src/rules.js](src/rules.js). Missing a tool? [Adding it](CONTRIBUTING.md) is one line.
 
 ## What it does not protect you from
 

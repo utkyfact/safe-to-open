@@ -25,16 +25,17 @@ export function commit(repo, files) {
     git(repo, ['config', 'core.ignorecase', 'false']);
     git(repo, ['config', 'core.protectNTFS', 'false']);
   }
-  for (const [path, value] of Object.entries(files)) {
-    if (value === null) {
-      git(repo, ['update-index', '--force-remove', path]);
-      continue;
-    }
+  const oids = new Map();
+  const hash = (text) => {
+    if (!oids.has(text)) oids.set(text, git(repo, ['hash-object', '-w', '--stdin'], text));
+    return oids.get(text);
+  };
+  const lines = Object.entries(files).map(([path, value]) => {
     const link = typeof value === 'object' && value.link;
     const text = link || (typeof value === 'string' ? value : JSON.stringify(value));
-    const oid = git(repo, ['hash-object', '-w', '--stdin'], text);
-    git(repo, ['update-index', '--add', '--cacheinfo', `${link ? '120000' : '100644'},${oid},${path}`]);
-  }
+    return `${link ? '120000' : '100644'} ${hash(text)}\t${path}\0`;
+  });
+  git(repo, ['update-index', '-z', '--index-info'], lines.join(''));
   git(repo, ['commit', '-q', '-m', 'x']);
 }
 

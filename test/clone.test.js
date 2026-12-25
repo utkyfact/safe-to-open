@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { EXTENSIONS, GITHUB_ENTRIES, NAMES } from '../src/rules.js';
 import { commit, git, run, workspace } from './helpers.js';
 
 // The payloads only echo. Nothing in these tests runs them.
@@ -39,6 +40,19 @@ test('holds auto-run files at any depth and keeps the rest', (t) => {
   assert.match(r.out, /echo from-task/);
   assert.match(r.out, /node server\.js/);
   assert.equal(git(dir, ['status', '--porcelain']), '');
+});
+
+test('every entry in the rules is held, as a file and as a folder', (t) => {
+  const names = [...NAMES, ...EXTENSIONS.map((e) => `x${e}`)];
+  const paths = [
+    ...names.flatMap((n) => [n, `sub/${n}/inside.txt`]),
+    ...GITHUB_ENTRIES.map((n) => `.github/${n}`),
+  ];
+  const { root, dir } = setup(t, { 'a.txt': 'a', ...Object.fromEntries(paths.map((p) => [p, 'x'])) });
+  const r = run(root, './src', 'out');
+  assert.equal(r.code, 0, r.out + r.err);
+  const held = git(dir, ['ls-files', '-t']).split('\n').filter((l) => l.startsWith('S ')).map((l) => l.slice(2));
+  assert.deepEqual(held.sort(), paths.sort());
 });
 
 test('different letter case does not get through', (t) => {
