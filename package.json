@@ -1,0 +1,31 @@
+{
+  "name": "safe-to-open",
+  "version": "0.1.0",
+  "description": "git clone, but nothing in the repo runs by itself. Keeps editor tasks, AI agent hooks and MCP configs off your disk until you allow them.",
+  "type": "module",
+  "bin": {
+    "safe-to-open": "bin/safe-to-open.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "git",
+    "clone",
+    "security",
+    "supply-chain",
+    "claude-code",
+    "cursor",
+    "vscode",
+    "mcp",
+    "ai-agents"
+  ],
+  "license": "MIT"
+}
