@@ -27,5 +27,12 @@
     "mcp",
     "ai-agents"
   ],
+  "author": "Utku Sen",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utkyfact/safe-to-open.git"
+  },
+  "homepage": "https://github.com/utkyfact/safe-to-open#readme",
+  "bugs": "https://github.com/utkyfact/safe-to-open/issues",
   "license": "MIT"
 }
